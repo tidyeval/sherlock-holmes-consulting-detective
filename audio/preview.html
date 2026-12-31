@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Sherlock Holmes — Thriller-Soundtrack &amp; SFX | Hörprobe</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-deep: #080a0d;
+      --bg-panel: #11151c;
+      --bg-panel-raised: #181e28;
+      --border-subtle: rgba(224, 174, 88, 0.22);
+      --border-strong: rgba(224, 174, 88, 0.62);
+      --gold: #e0ae58;
+      --gold-bright: #fad48c;
+      --crimson: #c24b47;
+      --text-main: #f2ebe0;
+      --text-muted: #adb2bd;
+      --focus-ring: #fad48c;
+      --radius: 12px;
+      --font-serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(ellipse 75% 50% at 50% -10%, rgba(224, 174, 88, 0.14), transparent 65%),
+        radial-gradient(ellipse 60% 45% at 85% 100%, rgba(194, 75, 71, 0.10), transparent 60%),
+        var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+    }
+
+    .page-shell {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 1.75rem 1.25rem 3rem;
+      display: grid;
+      gap: 1.4rem;
+    }
+
+    header.hero {
+      text-align: center;
+      padding: 1.6rem 1.25rem 1.3rem;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, rgba(24, 30, 40, 0.94), rgba(13, 16, 22, 0.96));
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    .eyebrow {
+      margin: 0 0 0.35rem;
+      font-size: 0.76rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--gold);
+      font-weight: 700;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: clamp(1.65rem, 3.6vw, 2.3rem);
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .subtitle {
+      margin: 0.55rem auto 0;
+      max-width: 64ch;
+      color: var(--text-muted);
+      font-size: 0.94rem;
+    }
+
+    .stage-panel,
+    section.card-section {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      display: grid;
+      gap: 0.95rem;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+    }
+
+    h2 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 1.18rem;
+      font-weight: 600;
+      color: var(--gold-bright);
+    }
+
+    .section-desc {
+      margin: -0.35rem 0 0.15rem;
+      font-size: 0.87rem;
+      color: var(--text-muted);
+    }
+
+    .visualizer-wrap {
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid rgba(224, 174, 88, 0.18);
+      background: radial-gradient(circle at 50% 50%, #171d27 0%, #090c10 100%);
+      height: 112px;
+    }
+
+    canvas#visualizer {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .telemetry-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.7rem 1.2rem;
+      padding: 0.65rem 0.9rem;
+      border-radius: 8px;
+      background: rgba(8, 10, 13, 0.76);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: 0.88rem;
+    }
+
+    .telemetry-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem 0.75rem;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #616670;
+      margin-inline-end: 0.45rem;
+      vertical-align: middle;
+      transition: background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .status-dot.active {
+      background: var(--gold-bright);
+      box-shadow: 0 0 11px rgba(250, 212, 140, 0.9);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      background: rgba(224, 174, 88, 0.12);
+      border: 1px solid rgba(224, 174, 88, 0.30);
+      color: var(--gold-bright);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+    }
+
+    .transport-row {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 1rem 1.5rem;
+      align-items: center;
+    }
+
+    @media (max-width: 600px) {
+      .transport-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    button:focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 3px;
+    }
+
+    .btn-primary {
+      min-block-size: 48px;
+      min-inline-size: 215px;
+      padding: 0.72rem 1.45rem;
+      border-radius: 10px;
+      border: 1px solid var(--gold);
+      background: linear-gradient(180deg, #3f2f16, #271c0d);
+      color: var(--gold-bright);
+      font-family: var(--font-serif);
+      font-size: 1.05rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.55rem;
+      transition: background 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(180deg, #4f3b1b, #322411);
+      box-shadow: 0 0 24px rgba(224, 174, 88, 0.25);
+    }
+
+    .btn-primary[aria-pressed="true"] {
+      background: linear-gradient(180deg, #5c2725, #3a1716);
+      border-color: #e07b77;
+      color: #ffdfdd;
+    }
+
+    /* Accessible Native Volume Slider (Modern Web Guidance) */
+    .volume-control {
+      display: grid;
+      gap: 0.2rem;
+    }
+
+    .volume-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.9rem;
+    }
+
+    .volume-header label {
+      font-weight: 500;
+    }
+
+    .volume-value {
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      color: var(--gold-bright);
+    }
+
+    input[type="range"] {
+      --slider-track-size: 0.45rem;
+      --slider-thumb-size: 1.25rem;
+      --slider-track-radius: 999px;
+      --slider-thumb-radius: 50%;
+      --slider-track-color: #323945;
+      --slider-fill-color: var(--gold);
+      --slider-thumb-color: var(--gold-bright);
+      --slider-direction: to right;
+
+      --attr-min: attr(min type(<number>), 0);
+      --attr-max: attr(max type(<number>), 100);
+      --control-value: attr(value type(<number>), 78);
+      --slider-progress: calc(
+        progress(var(--control-value), var(--attr-min), var(--attr-max)) * 100%
+      );
+
+      appearance: none;
+      inline-size: 100%;
+      block-size: 2.5rem;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    @supports not (opacity: progress(1, 0, 100)) {
+      input[type="range"] {
+        --slider-progress: calc(
+          (var(--control-value) - var(--attr-min)) /
+          (var(--attr-max) - var(--attr-min)) * 100%
+        );
+      }
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      block-size: var(--slider-track-size);
+      border: 0;
+      border-radius: var(--slider-track-radius);
+      background: linear-gradient(
+        var(--slider-direction),
+        var(--slider-fill-color) var(--slider-progress),
+        var(--slider-track-color) var(--slider-progress)
+      );
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      inline-size: var(--slider-thumb-size);
+      block-size: var(--slider-thumb-size);
+      margin-block-start: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2);
+      border: 2px solid #1e1508;
+      border-radius: var(--slider-thumb-radius);
+      background: var(--slider-thumb-color);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+    }
+
+    input[type="range"]::-moz-range-track {
+      block-size: var(--slider-track-size);
+      border: 0;
+      border-radius: var(--slider-track-radius);
+      background: var(--slider-track-color);
+    }
+
+    input[type="range"]::-moz-range-progress {
+      block-size: var(--slider-track-size);
+      border-radius: var(--slider-track-radius);
+      background: var(--slider-fill-color);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      inline-size: var(--slider-thumb-size);
+      block-size: var(--slider-thumb-size);
+      border: 2px solid #1e1508;
+      border-radius: var(--slider-thumb-radius);
+      background: var(--slider-thumb-color);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+    }
+
+    input[type="range"]:focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 4px;
+    }
+
+    /* 5 Mood Cards */
+    .mood-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 0.75rem;
+    }
+
+    .mood-btn {
+      text-align: left;
+      min-block-size: 108px;
+      padding: 0.85rem 0.95rem;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      background: var(--bg-panel-raised);
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      transition: border-color 0.18s ease, background-color 0.18s ease;
+    }
+
+    .mood-btn:hover {
+      border-color: var(--border-strong);
+      background: #212835;
+    }
+
+    .mood-btn[aria-pressed="true"] {
+      border-color: var(--gold-bright);
+      background: linear-gradient(180deg, rgba(224, 174, 88, 0.21), rgba(24, 30, 40, 0.96));
+      box-shadow: inset 0 0 0 1px rgba(250, 212, 140, 0.35);
+    }
+
+    .mood-title {
+      font-family: var(--font-serif);
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.35rem;
+    }
+
+    .tag-key {
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      color: var(--gold);
+    }
+
+    .mood-detail {
+      font-size: 0.81rem;
+      color: var(--text-muted);
+      line-height: 1.38;
+    }
+
+    /* 6 Tactile SFX Grid */
+    .sfx-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.75rem;
+    }
+
+    .sfx-btn {
+      min-block-size: 68px;
+      padding: 0.8rem 1rem;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background: linear-gradient(180deg, #1b222e, #131821);
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .sfx-btn:hover {
+      border-color: var(--gold);
+      box-shadow: 0 0 18px rgba(224, 174, 88, 0.18);
+    }
+
+    .sfx-btn:active,
+    .sfx-btn.flash {
+      border-color: var(--gold-bright);
+      background: linear-gradient(180deg, rgba(224, 174, 88, 0.28), #1d2330);
+    }
+
+    .sfx-title {
+      font-family: var(--font-serif);
+      font-size: 0.98rem;
+      font-weight: 600;
+      color: var(--gold-bright);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .sfx-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .code-box {
+      margin: 0;
+      padding: 0.9rem 1rem;
+      border-radius: 8px;
+      background: #0a0d12;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-family: var(--font-mono);
+      font-size: 0.79rem;
+      color: #dfd7c5;
+      overflow-x: auto;
+      line-height: 1.55;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero">
+      <p class="eyebrow">BBC Sherlock &times; Hans Zimmer &times; Dark Mystery Thriller</p>
+      <h1>Sherlock Holmes — Thriller-Soundtrack &amp; SFX</h1>
+      <p class="subtitle">
+        21 lokale Studio-Aufnahmen des Salamander Grand Piano (C1–C6), knackige Staccato-Ostinatos,
+        pulsierender Thriller-Bass, Kino-Percussion, 16-Takt-Steigerungsbögen und 6 taktile Spiel-Soundeffekte.
+      </p>
+    </header>
+
+    <main style="display: grid; gap: 1.4rem;">
+      <section class="stage-panel" aria-labelledby="player-heading">
+        <h2 id="player-heading">Klangraum &amp; Steuerung</h2>
+
+        <div class="visualizer-wrap">
+          <canvas id="visualizer" aria-hidden="true"></canvas>
+        </div>
+
+        <div class="telemetry-bar" role="status" aria-live="polite">
+          <div class="telemetry-group">
+            <span>
+              <span class="status-dot" id="status-dot" aria-hidden="true"></span>
+              <strong id="status-text">Bereit — Modus wählen oder starten</strong>
+            </span>
+          </div>
+          <div class="telemetry-group">
+            <span class="pill" id="pill-samples">21 Studio-Samples</span>
+            <span class="pill" id="pill-phase">Bogen: Der Einstieg</span>
+            <span class="pill" id="pill-chord">Dm</span>
+            <span class="pill" id="pill-bpm">116 BPM</span>
+          </div>
+        </div>
+
+        <div class="transport-row">
+          <button type="button" class="btn-primary" id="btn-toggle" aria-pressed="false">
+            <span id="btn-toggle-label">&#9654; Soundtrack starten</span>
+          </button>
+
+          <div class="volume-control">
+            <div class="volume-header">
+              <label for="volume-slider">Lautstärke</label>
+              <span class="volume-value" id="volume-readout">78 %</span>
+            </div>
+            <input
+              type="range"
+              id="volume-slider"
+              min="0"
+              max="100"
+              step="1"
+              value="78"
+              aria-valuetext="78 Prozent"
+            >
+          </div>
+        </div>
+      </section>
+
+      <section class="card-section" aria-labelledby="moods-heading">
+        <h2 id="moods-heading">5 Dynamische Stimmungen</h2>
+        <p class="section-desc">
+          Sofortiger Einstieg ohne Wartezeit (Tasten 1–5). Jeder Modus durchläuft dynamische 16-Takt-Steigerungen.
+        </p>
+
+        <div class="mood-grid" role="group" aria-label="Soundtrack-Stimmungen">
+          <button type="button" class="mood-btn" data-mood="intro" aria-pressed="false">
+            <span class="mood-title">
+              <span>Kino-Opening</span>
+              <span class="tag-key">intro</span>
+            </span>
+            <span class="mood-detail">
+              106 BPM: Großer Zimmer-Sub-Hit, dunkle Streicher-Swells &amp; das ikonische Sherlock-Klaviermotiv.
+            </span>
+          </button>
+
+          <button type="button" class="mood-btn" data-mood="night" aria-pressed="true">
+            <span class="mood-title">
+              <span>Ermittlung</span>
+              <span class="tag-key">night</span>
+            </span>
+            <span class="mood-detail">
+              116 BPM: Packender BBC-Sherlock-Groove mit Staccato-Klavier, Uhrwerk-Ticken &amp; treibendem Puls.
+            </span>
+          </button>
+
+          <button type="button" class="mood-btn" data-mood="rain" aria-pressed="false">
+            <span class="mood-title">
+              <span>Nebel &amp; Regen</span>
+              <span class="tag-key">rain</span>
+            </span>
+            <span class="mood-detail">
+              94 BPM: Düsterer Thriller-Noir mit schwerem Bass-Puls, dunklen Klavier-Akkorden &amp; starkem Regen.
+            </span>
+          </button>
+
+          <button type="button" class="mood-btn" data-mood="ride" aria-pressed="false">
+            <span class="mood-title">
+              <span>Kutschfahrt</span>
+              <span class="tag-key">ride</span>
+            </span>
+            <span class="mood-detail">
+              132 BPM: Voller Verfolgungs-Drive! Schnelle 16tel-Klavierläufe &amp; rhythmische Hufe auf Kopfsteinpflaster.
+            </span>
+          </button>
+
+          <button type="button" class="mood-btn" data-mood="map" aria-pressed="false">
+            <span class="mood-title">
+              <span>Karten-Modus</span>
+              <span class="tag-key">map</span>
+            </span>
+            <span class="mood-detail">
+              108 BPM: Klarer, fokussierter Rätsel-Groove mit präzisem Uhrwerk-Feeling für die 3D-Karte.
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <section class="card-section" aria-labelledby="sfx-heading">
+        <h2 id="sfx-heading">Taktile UI- &amp; Spiel-Soundeffekte</h2>
+        <p class="section-desc">
+          Funktionieren sowohl über laufender Musik als auch einzeln (Tasten Q, W, E, R, C, S).
+        </p>
+
+        <div class="sfx-grid">
+          <button type="button" class="sfx-btn" data-sfx="paper">
+            <span class="sfx-title">
+              <span>Zeitung auffalten</span>
+              <span class="tag-key">paper &middot; Q</span>
+            </span>
+            <span class="sfx-sub">Warmes, mehrstufiges Zeitungs-Rascheln &amp; Papierkörper.</span>
+          </button>
+
+          <button type="button" class="sfx-btn" data-sfx="pageTurn">
+            <span class="sfx-title">
+              <span>Seite umblättern</span>
+              <span class="tag-key">pageTurn &middot; W</span>
+            </span>
+            <span class="sfx-sub">Feines Buch-/Zeitungs-Umblättern mit Stereo-Bewegung.</span>
+          </button>
+
+          <button type="button" class="sfx-btn" data-sfx="pen">
+            <span class="sfx-title">
+              <span>Notiz schreiben</span>
+              <span class="tag-key">pen &middot; E</span>
+            </span>
+            <span class="sfx-sub">Dezentes Feder-auf-Papier-Kratzen beim Notieren im Notizbuch.</span>
+          </button>
+
+          <button type="button" class="sfx-btn" data-sfx="bell">
+            <span class="sfx-title">
+              <span>Kutschenglocke</span>
+              <span class="tag-key">bell &middot; R</span>
+            </span>
+            <span class="sfx-sub">Edle Messing-Glocke als Abfahrts- oder Hinweis-Signal.</span>
+          </button>
+
+          <button type="button" class="sfx-btn" data-sfx="clue">
+            <span class="sfx-title">
+              <span>Spur entdeckt!</span>
+              <span class="tag-key">clue &middot; C</span>
+            </span>
+            <span class="sfx-sub">Dramatischer Heureka-Bass-Hit &amp; aufsteigende Sherlock-Klavierfigur.</span>
+          </button>
+
+          <button type="button" class="sfx-btn" data-sfx="solved">
+            <span class="sfx-title">
+              <span>Fall gelöst!</span>
+              <span class="tag-key">solved &middot; S</span>
+            </span>
+            <span class="sfx-sub">Grandiose, triumphale D-Dur-Schlusskadenz über 4 Oktaven.</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="card-section" aria-labelledby="api-heading">
+        <h2 id="api-heading">Feste API für das Spielprojekt</h2>
+        <pre class="code-box"><code>import { createHolmesSoundtrack } from './audio/soundtrack.js';
+
+const audio = createHolmesSoundtrack(); // basePath automatisch relativ zu soundtrack.js
+await audio.start('intro');             // 'intro' | 'night' | 'rain' | 'ride' | 'map'
+audio.setMood('night');                 // Nahtloser Wechsel
+audio.setVolume(0.75);                  // 0..1
+await audio.playSfx('paper');           // 'paper' | 'pageTurn' | 'pen' | 'bell' | 'clue' | 'solved'
+audio.isRunning();                      // true | false
+audio.stop();</code></pre>
+      </section>
+    </main>
+
+    <footer>
+      <code>audio/soundtrack.js</code> &middot; 21 lokale Salamander-Studio-Samples (<code>audio/samples/*.mp3</code>) &middot; Leertaste: Start/Stop &middot; 1–5: Modi
+    </footer>
+  </div>
+
+  <script type="module">
+    import { createHolmesSoundtrack } from './soundtrack.js';
+
+    const audio = createHolmesSoundtrack({ initialMood: 'night', volume: 0.78 });
+
+    const btnToggle = document.getElementById('btn-toggle');
+    const btnToggleLabel = document.getElementById('btn-toggle-label');
+    const volumeSlider = document.getElementById('volume-slider');
+    const volumeReadout = document.getElementById('volume-readout');
+    const statusDot = document.getElementById('status-dot');
+    const statusText = document.getElementById('status-text');
+    const pillSamples = document.getElementById('pill-samples');
+    const pillPhase = document.getElementById('pill-phase');
+    const pillChord = document.getElementById('pill-chord');
+    const pillBpm = document.getElementById('pill-bpm');
+    const moodButtons = Array.from(document.querySelectorAll('.mood-btn'));
+    const sfxButtons = Array.from(document.querySelectorAll('.sfx-btn'));
+    const canvas = document.getElementById('visualizer');
+    const c2d = canvas.getContext('2d');
+
+    const MOOD_LABELS = {
+      intro: 'Kino-Opening',
+      night: 'Ermittlung',
+      rain: 'Nebel & Regen',
+      ride: 'Kutschfahrt',
+      map: 'Karten-Modus',
+    };
+
+    const reduceMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    function syncSliderVisual() {
+      const val = Number(volumeSlider.value);
+      volumeSlider.style.setProperty('--attr-min', volumeSlider.min || '0');
+      volumeSlider.style.setProperty('--attr-max', volumeSlider.max || '100');
+      volumeSlider.style.setProperty('--control-value', String(val));
+      volumeSlider.setAttribute('aria-valuetext', `${val} Prozent`);
+      volumeReadout.textContent = `${val} %`;
+    }
+
+    function renderUI(state) {
+      btnToggle.setAttribute('aria-pressed', String(state.running));
+      btnToggleLabel.textContent = state.running ? '■ Wiedergabe stoppen' : '▶ Soundtrack starten';
+      statusDot.classList.toggle('active', state.running);
+      statusText.textContent = state.running
+        ? `Aktiv: ${MOOD_LABELS[state.mood] || state.mood}`
+        : `Pausiert (${MOOD_LABELS[state.mood] || state.mood})`;
+
+      pillSamples.textContent = state.samplesLoaded ? '21 Samples: geladen' : '21 Studio-Samples';
+      pillPhase.textContent = `Bogen: ${state.phaseName}`;
+      pillChord.textContent = state.chordSymbol;
+      pillBpm.textContent = `${state.bpm} BPM`;
+
+      for (const btn of moodButtons) {
+        btn.setAttribute('aria-pressed', String(btn.dataset.mood === state.mood));
+      }
+    }
+
+    audio.onStateChange(renderUI);
+    syncSliderVisual();
+    renderUI(audio.getState());
+
+    async function safeStart(mood) {
+      try {
+        statusText.textContent = 'Lade Studio-Flügel…';
+        await audio.start(mood);
+      } catch (err) {
+        statusText.textContent = `Audio-Fehler: ${err.message}`;
+        console.error(err);
+      }
+    }
+
+    async function triggerSfx(name, btnEl) {
+      if (btnEl) {
+        btnEl.classList.add('flash');
+        setTimeout(() => btnEl.classList.remove('flash'), 380);
+      }
+      try {
+        await audio.playSfx(name);
+      } catch (err) {
+        statusText.textContent = `SFX-Fehler: ${err.message}`;
+        console.error(err);
+      }
+    }
+
+    btnToggle.addEventListener('click', async () => {
+      if (audio.isRunning()) audio.stop();
+      else await safeStart();
+    });
+
+    volumeSlider.addEventListener('input', () => {
+      syncSliderVisual();
+      audio.setVolume(Number(volumeSlider.value) / 100);
+    });
+
+    for (const btn of moodButtons) {
+      btn.addEventListener('click', async () => {
+        const mood = btn.dataset.mood;
+        if (!audio.isRunning()) await safeStart(mood);
+        else audio.setMood(mood);
+      });
+    }
+
+    for (const btn of sfxButtons) {
+      btn.addEventListener('click', () => triggerSfx(btn.dataset.sfx, btn));
+    }
+
+    const KEY_TO_MOOD = { '1': 'intro', '2': 'night', '3': 'rain', '4': 'ride', '5': 'map' };
+    const KEY_TO_SFX = { q: 'paper', w: 'pageTurn', e: 'pen', r: 'bell', c: 'clue', s: 'solved' };
+
+    window.addEventListener('keydown', async (e) => {
+      if (e.target === volumeSlider || e.metaKey || e.ctrlKey || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === ' ' && e.target.tagName !== 'BUTTON') {
+        e.preventDefault();
+        if (audio.isRunning()) audio.stop();
+        else await safeStart();
+      } else if (KEY_TO_MOOD[key]) {
+        const mood = KEY_TO_MOOD[key];
+        if (!audio.isRunning()) await safeStart(mood);
+        else audio.setMood(mood);
+      } else if (KEY_TO_SFX[key]) {
+        const sfx = KEY_TO_SFX[key];
+        const btn = sfxButtons.find((b) => b.dataset.sfx === sfx);
+        await triggerSfx(sfx, btn);
+      }
+    });
+
+    // Dynamic Thriller Spectrum + Waveform Canvas
+    let waveData = null;
+    let freqData = null;
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      c2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    function drawFrame() {
+      const w = canvas.getBoundingClientRect().width;
+      const h = canvas.getBoundingClientRect().height;
+      c2d.clearRect(0, 0, w, h);
+
+      const midY = h / 2;
+      const analyser = audio.getAnalyser();
+
+      if (analyser && !reduceMotionQuery.matches) {
+        if (!waveData || waveData.length !== analyser.frequencyBinCount) {
+          waveData = new Uint8Array(analyser.frequencyBinCount);
+          freqData = new Uint8Array(analyser.frequencyBinCount);
+        }
+        analyser.getByteFrequencyData(freqData);
+        analyser.getByteTimeDomainData(waveData);
+
+        // Subtle vertical spectrum bars in the background
+        const barCount = 48;
+        const barW = w / barCount;
+        c2d.fillStyle = 'rgba(224, 174, 88, 0.16)';
+        for (let i = 0; i < barCount; i++) {
+          const v = freqData[i] / 255;
+          const bh = v * (h * 0.78);
+          c2d.fillRect(i * barW + 2, h - bh, Math.max(2, barW - 4), bh);
+        }
+
+        // Crisp golden waveform filament
+        c2d.beginPath();
+        const slice = w / (waveData.length - 1);
+        for (let i = 0; i < waveData.length; i++) {
+          const v = (waveData[i] - 128) / 128;
+          const x = i * slice;
+          const y = midY + v * (h * 0.44);
+          if (i === 0) c2d.moveTo(x, y);
+          else c2d.lineTo(x, y);
+        }
+        c2d.strokeStyle = audio.isRunning() ? 'rgba(250, 212, 140, 0.94)' : 'rgba(224, 174, 88, 0.38)';
+        c2d.lineWidth = 2.2;
+        c2d.shadowColor = 'rgba(224, 174, 88, 0.52)';
+        c2d.shadowBlur = audio.isRunning() ? 10 : 0;
+        c2d.stroke();
+        c2d.shadowBlur = 0;
+      } else {
+        c2d.beginPath();
+        c2d.moveTo(0, midY);
+        c2d.lineTo(w, midY);
+        c2d.strokeStyle = 'rgba(224, 174, 88, 0.35)';
+        c2d.lineWidth = 1.5;
+        c2d.stroke();
+      }
+
+      if (!reduceMotionQuery.matches) {
+        requestAnimationFrame(drawFrame);
+      }
+    }
+
+    drawFrame();
+    reduceMotionQuery.addEventListener('change', () => drawFrame());
+  </script>
+</body>
+</html>

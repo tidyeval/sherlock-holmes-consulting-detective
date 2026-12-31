@@ -1,0 +1,20 @@
+#!/usr/bin/env node
+// Prüft Stadtplan (keine Fahrt und kein Fußweg durch Gebäude oder Wasser) und Fall (Adressen, Spuren, Lösung). Aufruf: ./check
+import * as d from './data.js';
+import * as l from './layout.js';
+import { buildWalkNet, Walker, walkable } from './walk.js';
+import fall from './case-penguin.js';
+const bad = []; const err = t => bad.push(t);
+const { houses, laneTrees } = l.buildLayout();
+for (const h of houses) { const c = Math.cos(h.rot), s = Math.sin(h.rot); for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) { const a = (i / 4 - .5) * h.w, b = (j / 4 - .5) * h.d; if (d.distToRoad(h.x + a * c + b * s, h.z - a * s + b * c) < 1.4) err(`Haus auf der Straße bei ${h.x.toFixed(1)}, ${h.z.toFixed(1)}`); } }
+const P = fall.places, ids = P.map(p => p.id); let rides = 0;
+if (new Set(ids).size !== ids.length) err('Doppelte Ortsnummer');
+for (const id of [...Object.keys(fall.clues), ...fall.bonus, fall.start]) if (!ids.includes(id)) err('Ort fehlt: ' + id);
+for (const p of P) { if (Math.abs(p.x) > d.WORLD_W / 2 - 1 || Math.abs(p.z) > d.WORLD_D / 2 - 1) err('Außerhalb der Karte: ' + p.id); if (!p.landmark && d.distToThames(p.x, p.z) < d.RIVER_HW + .5) err('Im Fluss: ' + p.id); }
+for (const a of P) for (const b of P) { if (a === b) continue; const r = d.findRoadPath(a, b); if (!r.path) continue; rides++; if (!isFinite(r.minutes)) err(`Keine Route ${a.id} → ${b.id}`); for (let s = 0; s <= r.path.length; s += .4) { const p = r.path.at(s), c = l.cellAt(p[0], p[2]); if (c === l.HOUSE || c === l.MARK) { err(`Fahrt durch Gebäude ${a.id} → ${b.id}`); break; } } }
+const net = buildWalkNet(laneTrees), folk = net.runs.map(r => new Walker(net, r, .5, .3)); let steps = 0;
+for (const w of folk) { w.step(0); for (let i = 0; i < 1500; i++) { w.step(.1); steps++; if (!walkable(w.x, w.z) || !isFinite(w.yaw)) { err(`Fußgänger abseits der Wege bei ${w.x.toFixed(1)}, ${w.z.toFixed(1)}`); break; } } }
+for (const q of fall.questions) for (const c of [].concat(q.correct)) if (!q.options.some(o => o.id === c)) err('Antwort fehlt: ' + q.q);
+console.log(`${houses.length} Häuser, ${P.length} Orte, ${Object.keys(fall.clues).length} Spuren, ${rides} Fahrten, ${folk.length} Fußgänger mit ${steps} Schritten geprüft`);
+if (bad.length) { console.error([...new Set(bad)].slice(0, 30).join('\n')); process.exit(1); }
+console.log('Alles in Ordnung');
