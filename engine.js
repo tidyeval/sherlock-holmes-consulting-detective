@@ -19,7 +19,11 @@ MOODS.intro = { ...MOODS.night, fog: 0x24304a, fogD: .0082, mist: .95, mistC: 0x
 const COLORS = ['zen', 'hor', 'glow', 'fog', 'hs', 'hg', 'sc', 'rc', 'mistC', 'deep', 'wsky', 'moonC', 'smokeC'];
 export const HOME_VIEW = { pos: [14, 17.5, 59], tgt: [-3.5, 5.6, 12] }, MAP_VIEW = { pos: [0, 112, 40], tgt: [0, 0, 3] };
 
-export function createLondon({ canvas, stage }) {
+// TV-Modus: Die Tonwertkurve aus post.js läuft direkt im Material, ganz ohne Nachbearbeitung
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', 'vec3 CustomToneMapping( vec3 color ) { color *= toneMappingExposure; color = clamp((color*(2.51*color+.03))/(color*(2.43*color+.59)+.14), 0., 1.); return mix(vec3(dot(color, vec3(.2126,.7152,.0722))), color, 1.08) * vec3(1.02, .995, .95); }');
+const direct = m => { if (m.isShaderMaterial && !m.userData.direct) { m.userData.direct = true; m.fragmentShader = m.fragmentShader.replace(/}\s*$/, '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'); m.needsUpdate = true; } };
+
+export function createLondon({ canvas, stage, quality = 'high' }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
   renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, 1, .3, 700), post = new Post(renderer), W = buildLondonWorld(scene, renderer), U = W.U;
@@ -27,13 +31,13 @@ export function createLondon({ canvas, stage }) {
   camera.position.set(-20, 9, 40); controls.target.set(-9, 3, 22);
 
   // ---------- Stimmung mit weichem Übergang ----------
-  const cur = {}, from = {}, to = {}; let moodT = 1, moodKey = 'night', envDue = true;
+  let lite = false, level = 'high'; const cur = {}, from = {}, to = {}; let moodT = 1, moodKey = 'night', envDue = true;
   const parse = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, COLORS.includes(k) ? new THREE.Color(v) : v]));
   Object.assign(cur, parse(MOODS.night));
   const push = () => {
     const s = W.skyMat.uniforms; s.uZen.value.copy(cur.zen); s.uHor.value.copy(cur.hor); s.uGlow.value.copy(cur.glow); s.uMoon.value = cur.moon; s.uStars.value = cur.stars;
     U.uFogCol.value.copy(cur.fog); U.uFogD.value = cur.fogD; U.uMistCol.value.copy(cur.mistC); U.uMist.value = cur.mist; U.uLamp.value = cur.lamp; U.uWin.value = cur.win; U.uLit.value = cur.lit; U.uWet.value = cur.wet; U.uMap.value = cur.map;
-    W.hemi.color.copy(cur.hs); W.hemi.groundColor.copy(cur.hg); W.hemi.intensity = cur.hi; W.sun.color.copy(cur.sc); W.sun.intensity = cur.si; W.rim.color.copy(cur.rc); W.rim.intensity = cur.ri; scene.environmentIntensity = cur.env;
+    W.hemi.color.copy(cur.hs); W.hemi.groundColor.copy(cur.hg); W.hemi.intensity = cur.hi * (lite ? 1.12 : 1); renderer.toneMappingExposure = cur.ex * 1.08; W.sun.color.copy(cur.sc); W.sun.intensity = cur.si * (lite ? .68 : 1); W.rim.color.copy(cur.rc); W.rim.intensity = cur.ri; scene.environmentIntensity = cur.env;
     const w = W.waterMat.uniforms; w.uDeep.value.copy(cur.deep); w.uSky.value.copy(cur.wsky); w.uMoonCol.value.copy(cur.moonC); W.nameMat.opacity = cur.map * .9; W.uHalo.value = cur.halo; W.uStreak.value = cur.streak; W.uSmoke.value = cur.smoke; W.uSmokeCol.value.copy(cur.smokeC); W.uRain.value = cur.rain; W.rain.visible = cur.rain > .02;
     const o = post.out.uniforms; o.bl.value = cur.bloom; o.ex.value = cur.ex; o.warm.value = cur.warm; o.vig.value = cur.vig; o.sat.value = cur.sat; post.down.uniforms.th.value = cur.th;
   };
@@ -88,14 +92,19 @@ export function createLondon({ canvas, stage }) {
   }
   // ---------- Auflösung: startet scharf, senkt sich nur, wenn die Bildrate leidet ----------
   let cine = null, sized = false; let scale = 1, calmT = 0, retry = 0, cw = 1, ch = 1; const perf = { ema: 8, slow: 0, fps: 0, scale: 1 };
-  function resize() { cw = stage.clientWidth || 1; ch = stage.clientHeight || 1; const dpr = Math.min(window.devicePixelRatio || 1, 2), cap = Math.sqrt(4.4e6 / (cw * ch)); perf.scale = Math.max(1, Math.min(dpr, cap) * scale * (cine ? .8 : 1)); renderer.setPixelRatio(1); renderer.setSize(Math.round(cw * perf.scale), Math.round(ch * perf.scale), false); post.setSize(Math.round(cw * perf.scale), Math.round(ch * perf.scale)); camera.aspect = cw / ch; camera.updateProjectionMatrix(); }
+  function resize() { cw = stage.clientWidth || 1; ch = stage.clientHeight || 1; const dpr = Math.min(window.devicePixelRatio || 1, 2), cap = Math.sqrt(4.4e6 / (cw * ch)); perf.scale = lite ? Math.max(.25, Math.min(.75, 1280 / cw) * scale) : Math.max(1, Math.min(dpr, cap, level === 'mid' ? 1.25 : 9) * scale * (cine ? .8 : 1)); renderer.setPixelRatio(1); renderer.setSize(Math.round(cw * perf.scale), Math.round(ch * perf.scale), false); lite ? post.setSize(4, 4) : post.setSize(Math.round(cw * perf.scale), Math.round(ch * perf.scale)); camera.aspect = cw / ch; camera.updateProjectionMatrix(); }
   new ResizeObserver(resize).observe(stage); resize();
+
+  function setQuality(q) {
+    level = q; lite = q === 'tv'; scale = 1; retry = 0; perf.slow = 0; perf.ema = 14; W.setQuality(q); post.setQuality(q === 'high'); renderer.shadowMap.enabled = !lite; renderer.shadowMap.needsUpdate = !lite;
+    renderer.toneMapping = lite ? THREE.CustomToneMapping : THREE.NoToneMapping; renderer.outputColorSpace = lite ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace; push(); resize(); envDue = true;
+  }
 
   // ---------- Kino: freie Kamerafahrt (cine) und Gemälde vor der Stadt (veil); deckt es ganz, ruht die Stadt ----------
   let veil = null;
   const setCine = fn => { if (!cine !== !fn) sized = true; cine = fn; fly = null; tour = false; controls.enabled = !fn; pawn.visible = !fn; if (!fn) controls.update(); };
   const setVeil = s => { veil = s; };
-  const frameCbs = []; let last = performance.now(), time = 0, frame = 0, beat = 1 / 60, owed = 0;
+  const frameCbs = []; let last = performance.now(), time = 0, frame = 0, beat = 1 / 60, owed = 0, awake = 0, lag = 16, lagT = 0;
   function step(dt) {
     time += dt; frame++; veil?.update(dt, cw / ch); if (!veil?.solid) W.update(dt, time); post.out.uniforms.time.value = time;
     if (moodT < 1) { moodT = Math.min(1, moodT + dt / 1.4); const e = moodT * moodT * (3 - 2 * moodT); for (const k in cur) cur[k]?.isColor ? cur[k].lerpColors(from[k], to[k], e) : cur[k] = from[k] + (to[k] - from[k]) * e; push(); if (moodT === 1) envDue = true; }
@@ -117,14 +126,16 @@ export function createLondon({ canvas, stage }) {
   }
   let shadowReady = false;
   function draw() { renderer.info.reset(); if (!veil?.solid) city(); if (veil) { renderer.autoClear = false; renderer.setRenderTarget(null); renderer.render(veil.scene, veil.camera); renderer.autoClear = true; } }
-  function city() { if (!shadowReady) { renderer.shadowMap.needsUpdate = true; shadowReady = true; } if (cur.map < .5 || frame % 2) W.renderReflection(camera, cw * perf.scale * .36, ch * perf.scale * .36); post.render(scene, camera); }
+  function city() { if (lite) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; } if (!shadowReady) { renderer.shadowMap.needsUpdate = true; shadowReady = true; } const k = level === 'mid' ? .25 : .36; if (cur.map < .5 || frame % 2) W.renderReflection(camera, cw * perf.scale * k, ch * perf.scale * k); post.render(scene, camera); }
   function loop(now) {
     requestAnimationFrame(loop); const raw = now - last; last = now;
     // Gleichmäßiger Takt: Bewegung folgt der geglätteten Bilddauer, ein verspätetes Bild wird über die nächsten verteilt statt als Sprung gezeigt
-    const real = Math.max(0, raw / 1000); beat += (Math.min(real, beat * 2, .05) - beat) * .06; owed = Math.min(owed + real, beat + .05); const dt = Math.min(.05, Math.max(beat * .7, Math.min(beat * 1.3, beat + (owed - beat) * .12))); owed -= dt;
+    const real = Math.max(0, raw / 1000); beat += (Math.min(real, beat * 2, .1) - beat) * .06; owed = Math.min(owed + real, beat + .05); const dt = Math.min(.1, Math.max(beat * .7, Math.min(beat * 1.3, beat + (owed - beat) * .12))); owed -= dt;
     if (sized) { sized = false; resize(); }   // Vorspann mit etwas weniger Bildpunkten: Reserve für gleichmäßige Bildzeiten
-    if (raw < 250) { perf.ema += (raw - perf.ema) * .06; perf.fps = 1000 / perf.ema; perf.slow = perf.ema > 18.4 ? perf.slow + 1 : 0; if (perf.slow > 50 && scale > .55) { scale *= .84; perf.slow = 0; perf.ema = 14; calmT = 0; resize(); }
+    if (raw < 250) { perf.ema += (raw - perf.ema) * .06; perf.fps = 1000 / perf.ema; perf.slow = perf.ema > (lite ? 34 : 18.4) ? perf.slow + 1 : 0; if (perf.slow > (lite ? 30 : 50) && scale > .55) { scale *= .84; perf.slow = 0; perf.ema = 14; calmT = 0; resize(); }
       calmT = perf.ema < 17.4 ? calmT + raw : 0; if (!cine && scale < 1 && calmT > 12000 && retry < 3) { retry++; calmT = 0; scale = Math.min(1, scale / .84); resize(); } }   // nach einer Lastspitze wieder schärfer, höchstens dreimal
+    // Dauerhaft unter 22 Bildern pro Sekunde (1,5 s lang, nicht beim Laden oder im Hintergrund): Das Spiel darf eine Stufe herunterschalten
+    if (raw < 4000 && !document.hidden) { awake += raw; if (awake > 2500) { lag += (raw - lag) * .15; lagT = lag > 45 ? lagT + raw : 0; if (lagT > 1500) { const ms = lag; awake = lagT = 0; lag = 16; api.onSlow?.(ms); } } } else { awake = lagT = 0; lag = 16; }
     step(dt); draw();
   }
 
@@ -132,9 +143,9 @@ export function createLondon({ canvas, stage }) {
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let down = null; const api = { onPick: null };
   canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; if (!ride) { fly = null; if (tour) { tour = false; api.onTourEnd?.(); } } }); canvas.addEventListener('wheel', () => { if (!ride) fly = null; }, { passive: true });
   canvas.addEventListener('pointerup', e => { if (!down || ride || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; const r = canvas.getBoundingClientRect(); ptr.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(ptr, camera); const h = ray.intersectObjects(W.pickers, false)[0]; if (h) api.onPick?.(h.object.userData.id); });
-  push(); setMood('night', true); setPawn(LANDMARKS[0]);
-  Object.defineProperties(api, { mood: { get: () => moodKey }, touring: { get: () => tour }, ride: { get: () => ride } });
+  scene.traverse(o => o.material && direct(o.material)); direct(routeMat); push(); setQuality(quality); setMood('night', true); setPawn(LANDMARKS[0]);
+  Object.defineProperties(api, { mood: { get: () => moodKey }, touring: { get: () => tour }, quality: { get: () => level }, ride: { get: () => ride } });
   // Alle Shader vorab übersetzen, damit der erste Stimmungswechsel nicht hakt
   W.rain.visible = W.heroMesh.visible = mark.visible = true; renderer.compile(scene, camera); step(0); draw(); W.rain.visible = W.heroMesh.visible = mark.visible = false;
-  return Object.assign(api, { scene, camera, controls, renderer, post, perf, W, setMood, flyTo, view, home: () => view(moodKey === 'map' ? MAP_VIEW : HOME_VIEW), setTour: v => { tour = v; if (v) { fly = null; tourA = Math.atan2(camera.position.x, camera.position.z); } }, startRide, skipRide, setFollow: v => { if (ride) { ride.follow = v; controls.enabled = !v; if (v) { camS.copy(camera.position); tgtS.copy(controls.target); ride.blend = 0; } } }, setPawn, setMark, setThread, setCine, setVeil, onFrame: f => frameCbs.push(f), start: () => requestAnimationFrame(t => { last = t; loop(t); }), step, draw, size: () => [cw, ch] });
+  return Object.assign(api, { setQuality, scene, camera, controls, renderer, post, perf, W, setMood, flyTo, view, home: () => view(moodKey === 'map' ? MAP_VIEW : HOME_VIEW), setTour: v => { tour = v; if (v) { fly = null; tourA = Math.atan2(camera.position.x, camera.position.z); } }, startRide, skipRide, setFollow: v => { if (ride) { ride.follow = v; controls.enabled = !v; if (v) { camS.copy(camera.position); tgtS.copy(controls.target); ride.blend = 0; } } }, setPawn, setMark, setThread, setCine, setVeil, onFrame: f => frameCbs.push(f), start: () => requestAnimationFrame(t => { last = t; loop(t); }), step, draw, size: () => [cw, ch] });
 }

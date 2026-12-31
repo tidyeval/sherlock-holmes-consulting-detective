@@ -48,7 +48,7 @@ export async function playIntro({ E, C, sound }) {
   const was = E.mood === 'intro' ? 'night' : E.mood; body.classList.add('cine'); veil.classList.add('dark'); E.setMood('intro', true); sound.setMood('intro');
   const chg = on => { $('.snd').textContent = on ? 'Ton aus' : 'Ton an'; }; sound.onChange?.(sound.on); const prev = sound.onChange; sound.onChange = on => { prev?.(on); chg(on); }; $('.snd').onclick = () => sound.toggle();
   // Alles Schwere geschieht im Dunkeln vor dem Flug: Bilder laden und dekodieren, Shader übersetzen, Kamerafahrt berechnen
-  const loading = loadStudy(C).then(p => { p?.warm(E.renderer); return p; }), ready = Promise.all([loading, ...[...el.querySelectorAll('.say img')].map(i => i.decode().catch(() => {})), document.fonts?.ready]);
+  const loading = loadStudy(C, E.quality === 'tv').then(p => { p?.warm(E.renderer); return p; }), ready = Promise.all([loading, ...[...el.querySelectorAll('.say img')].map(i => i.decode().catch(() => {})), document.fonts?.ready]);
   await wait(60); await Promise.race([ready, wait(4000)]); E.setCine(flight()); await wait(250); veil.classList.remove('dark');
 
   const choice = new Promise(res => { $('.skip').onclick = () => res('skip'); $('.begin').onclick = () => res('go'); addEventListener('keydown', function k(e) { if (!el.isConnected || over) return removeEventListener('keydown', k); if (e.key === 'Escape') res('skip'); }); });

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { WORLD_W, WORLD_D, RIVER, RIVER_HW, WATER_Y, PARKS, LAKES, LANDMARKS, ROAD_EDGES, ROAD_NODES, ROAD_HW, ROAD_CLEAR, VIADUCTS, TRACKS, RAIL_Y, BRIDGES, deckProfile, roadY, roundedPath, Path, findRoadPath, isInPark, BANK_OFF } from './data.js';
 import { buildLayout, rand, cellAt, FREE, LEGEND } from './layout.js';
-import { Kit, L, U, ATMOS, initKit, cityMaterial, groundMaterial } from './kit.js';
+import { Kit, L, U, ATMOS, initKit, cityMaterial, groundMaterial, MATS } from './kit.js';
 import { buildWalkNet, Walker } from './walk.js';
 import { FOLK, BOBBY } from './people.js';
 import { buildLandmarks, buildInfrastructure } from './landmarks.js';
@@ -62,16 +62,16 @@ function paintLight(lamps, houses) {
 }
 
 // ---------- Haus-Archetypen (Einheitsmaß, Front +z) ----------
-function houseShapes() {
+function houseShapes(lite = false) {
   const PL = L.PLAIN, G = .29, make = fn => { const k = new Kit(); fn(k); return k.geometry(); };
   const walls = (k, { ground = 102, top = null } = {}) => {
     const a = .5, q = (A, B, y0, y1, l) => k.quad([A[0], y0, A[1]], [B[0], y0, B[1]], [B[0], y1, B[1]], [A[0], y1, A[1]], 1, 1, l);
     q([-a, a], [a, a], 0, G, ground); q([-a, a], [a, a], G, 1, 100); q([a, -a], [-a, -a], 0, 1, 103); q([a, a], [a, -a], 0, 1, 101); q([-a, -a], [-a, a], 0, 1, 101);
     if (top !== null) k.quad([-a, 1, a], [a, 1, a], [a, 1, -a], [-a, 1, -a], 1, 1, top);
   };
-  const trim = (k, y, h, o = .03) => k.with({ l: PL, top: PL, c: 0xe8dcc2 }, () => k.box(0, y, .5, 1.02, h, o * 2, { bottom: true }));
-  const stack = (k, x, z, d, y0 = 1, y1 = 1.46) => { k.with({ l: L.STOCKPLAIN, top: PL, c: 0xd8b8a0 }, () => { k.box(x, y0, z, .1, y1 - y0 - .06, d); k.box(x, y1 - .1, z, .14, .035, d + .04); }); k.with({ l: PL, c: 0xb8623c, top: PL }, () => { const n = Math.max(2, Math.round(d / .12)); for (let i = 0; i < n; i++) k.cyl(x, y1 - .06, z + (i / (n - 1) - .5) * d * .75, .032, .025, .1, 5); }); };
-  const steps = k => k.with({ l: L.STONE, top: L.STONE }, () => k.box(.28, 0, .53, .2, .035, .08));
+  const trim = (k, y, h, o = .03) => lite && h < .035 ? k : k.with({ l: PL, top: PL, c: 0xe8dcc2 }, () => k.box(0, y, .5, 1.02, h, o * 2, { bottom: true }));
+  const stack = (k, x, z, d, y0 = 1, y1 = 1.46) => { k.with({ l: L.STOCKPLAIN, top: PL, c: 0xd8b8a0 }, () => { k.box(x, y0, z, .1, y1 - y0 - .06, d); k.box(x, y1 - .1, z, .14, .035, d + .04); }); k.with({ l: PL, c: 0xb8623c, top: PL }, () => { if (lite) return k.box(x, y1 - .07, z, .06, .1, d * .8); const n = Math.max(2, Math.round(d / .12)); for (let i = 0; i < n; i++) k.cyl(x, y1 - .06, z + (i / (n - 1) - .5) * d * .75, .032, .025, .1, 5); }); };
+  const steps = k => lite ? k : k.with({ l: L.STONE, top: L.STONE }, () => k.box(.28, 0, .53, .2, .035, .08));
   return [
     make(k => { walls(k); trim(k, G - .012, .028); trim(k, .965, .04, .045); k.gable(0, 1, 0, 1, .27, 1, 'x', { over: .03, end: L.STOCKPLAIN }); stack(k, -.44, .1, .42); steps(k); }),
     make(k => { walls(k); trim(k, G - .012, .028); trim(k, .955, .05, .06); k.hip(0, 1, 0, 1, .3, 1, .98, .52); for (const x of [-.24, .24]) { k.with({ l: L.STUCCO, bw: 9, fh: 9 }, () => k.box(x, 1.02, .38, .2, .2, .2)); k.gable(x, 1.22, .38, .2, .07, .22, 'z', { over: .015, end: PL }); } stack(k, .44, -.05, .5, 1, 1.52); steps(k); }),
@@ -122,27 +122,27 @@ export function buildLondonWorld(scene, renderer) {
   const add = (geo, mat, { cast = true, recv = true, refl = true } = {}) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = recv; if (refl) m.layers.enable(REFLECT); scene.add(m); return m; };
   add(buildLandmarks(), landMat); add(buildInfrastructure(), infraMat);
 
-  const shapes = houseShapes(), groups = new Map();
+  const shapes = houseShapes(), plain = houseShapes(true), blocks = [], groups = new Map();
   for (const h of houses) {
     let a = h.kind === 'grand' ? 4 : h.kind === 'ware' ? 5 : h.style === 2 ? (h.r < .6 ? 2 : 1) : h.style === 0 ? (h.r < .72 ? 0 : 1) : h.style === 1 ? (h.r < .4 ? 3 : h.r < .75 ? 1 : 0) : (h.r < .6 ? 0 : 3);
     h.st = h.kind === 'ware' ? 3 : h.kind === 'grand' ? (h.r < .6 ? 2 : 1) : h.style === 3 ? 0 : h.style;
     const key = a + '|' + Math.floor((h.x + HW) / 32) + '|' + Math.floor((h.z + HD) / 35); if (!groups.has(key)) groups.set(key, { a, l: [] }); groups.get(key).l.push(h);
   }
-  const chimneys = [];
+  let chimneys = [];
   for (const { a, l } of groups.values()) {
-    const g = shapes[a].clone(), I = new Float32Array(l.length * 4), im = new THREE.InstancedMesh(g, houseMat, l.length);
+    const g = shapes[a].clone(), g2 = plain[a].clone(), I = new Float32Array(l.length * 4), im = new THREE.InstancedMesh(g, houseMat, l.length);
     l.forEach((h, i) => { place(im, i, h.x, 0, h.z, h.rot, h.w, h.h, h.d); I.set([Math.max(2, Math.round(h.w / .36)), Math.max(2, Math.round(h.h / .56)), h.r * .97 + .01, h.st], i * 4); const t = TINTS[h.st]; COL.setHex(t[Math.floor(h.r2 * 4)]).multiplyScalar(.74 + h.r * .3); im.setColorAt(i, COL); if (h.r2 > .955 || (h.kind === 'ware' && h.r2 > .8)) chimneys.push([h.x - Math.cos(h.rot) * h.w * .42, h.h * 1.5, h.z + Math.sin(h.rot) * h.w * .42]); });
-    g.setAttribute('aI', new THREE.InstancedBufferAttribute(I, 4)); im.castShadow = im.receiveShadow = true; im.layers.enable(REFLECT); im.computeBoundingSphere(); scene.add(im);
+    g.setAttribute('aI', new THREE.InstancedBufferAttribute(I, 4)); g2.setAttribute('aI', g.attributes.aI); blocks.push([im, g, g2]); im.castShadow = im.receiveShadow = true; im.layers.enable(REFLECT); im.computeBoundingSphere(); scene.add(im);
   }
 
   // ---------- Bäume ----------
   const trees = laneTrees.map(t => ({ ...t }));
   for (const p of PARKS) for (let i = 0; i < p.rx * p.rz * 1.15; i++) { const a = rand() * 6.283, r = Math.sqrt(rand()) * .93, x = p.x + Math.cos(a) * p.rx * r, z = p.z + Math.sin(a) * p.rz * r; if (LAKES.some(l => { const c = Math.cos(l[4]), s = Math.sin(l[4]), dx = x - l[0], dz = z - l[1]; return ((dx * c - dz * s) / (l[2] + .5)) ** 2 + ((dx * s + dz * c) / (l[3] + .5)) ** 2 < 1; })) continue; trees.push({ x, z, s: .55 + rand() * .55 }); }
   RIVER.forEach((r, i) => { if (i % 3) return; const x = r.x + r.nx * 4.12, z = r.z + r.nz * 4.12; if (Math.abs(x) < 62 && Math.abs(z) < 50 && r.x > -4 && r.x < 17 && !BRIDGES.some(b => Math.hypot(b.x - r.x, b.z - r.z) < 2)) trees.push({ x, z, s: .42 }); });
-  { const k = new Kit(); k.with({ l: L.WOOD, c: 0x8a7a68 }, () => k.cyl(0, 0, 0, .075, .045, .75, 5, { cap: false }));
-    const blob = (x, y, z, r, c) => { const g = new THREE.IcosahedronGeometry(r, 1), p = g.attributes.position; k.set({ l: L.PLAIN, c }); for (let i = 0; i < p.count; i++) { const v = [p.getX(i), p.getY(i), p.getZ(i)], j = 1 + .2 * Math.sin(v[0] * 19 + v[1] * 13) * Math.cos(v[2] * 17 + x * 9), n = Math.hypot(...v); k.v([x + v[0] * j, y + v[1] * j * .9, z + v[2] * j], v.map(q => q / n), [v[0] * 2, v[1] * 2]); } };
-    blob(0, 1, 0, .46, 0x6f8350); blob(.26, .82, .1, .32, 0x5f7446); blob(-.24, .84, -.12, .34, 0x7c8a4e); blob(.02, 1.3, -.08, .3, 0x8a955a);
-    const im = new THREE.InstancedMesh(k.geometry(), cityMaterial({ mapCol: 0x7fa35c, gasFall: .5, gasAmt: .8 }), trees.length); trees.forEach((t, i) => { place(im, i, t.x, 0, t.z, rand() * 6.28, t.s, t.s * (.9 + rand() * .4), t.s); const a = rand(); COL.setRGB(.55 + a * .75, .62 + rand() * .3, .5); im.setColorAt(i, COL); }); im.castShadow = im.receiveShadow = true; im.layers.enable(REFLECT); im.frustumCulled = false; scene.add(im); }
+  let treeMesh; const treeGeo = fine => { const k = new Kit(); k.with({ l: L.WOOD, c: 0x8a7a68 }, () => k.cyl(0, 0, 0, .075, .045, .75, 5, { cap: false }));
+    const blob = (x, y, z, r, c) => { const g = new THREE.IcosahedronGeometry(r, fine), p = g.attributes.position; k.set({ l: L.PLAIN, c }); for (let i = 0; i < p.count; i++) { const v = [p.getX(i), p.getY(i), p.getZ(i)], j = 1 + .2 * Math.sin(v[0] * 19 + v[1] * 13) * Math.cos(v[2] * 17 + x * 9), n = Math.hypot(...v); k.v([x + v[0] * j, y + v[1] * j * .9, z + v[2] * j], v.map(q => q / n), [v[0] * 2, v[1] * 2]); } };
+    blob(0, 1, 0, .46, 0x6f8350); blob(.26, .82, .1, .32, 0x5f7446); blob(-.24, .84, -.12, .34, 0x7c8a4e); blob(.02, 1.3, -.08, .3, 0x8a955a); return k.geometry(); }, treeGeos = [treeGeo(0), treeGeo(1)];
+  { const im = treeMesh = new THREE.InstancedMesh(treeGeos[1], cityMaterial({ mapCol: 0x7fa35c, gasFall: .5, gasAmt: .8 }), trees.length); trees.forEach((t, i) => { place(im, i, t.x, 0, t.z, rand() * 6.28, t.s, t.s * (.9 + rand() * .4), t.s); const a = rand(); COL.setRGB(.55 + a * .75, .62 + rand() * .3, .5); im.setColorAt(i, COL); }); im.castShadow = im.receiveShadow = true; im.layers.enable(REFLECT); im.frustumCulled = false; scene.add(im); }
 
   // ---------- Gaslaternen, Lichthöfe, Spiegelstreifen auf nassem Pflaster ----------
   const lampY = l => l.bridge ? deckProfile(l.u) + .26 : l.bank ? .28 : 0, lampH = l => l.bridge ? .62 : l.bank ? .56 : l.big ? .92 : .72;
@@ -156,8 +156,8 @@ export function buildLondonWorld(scene, renderer) {
   const halos = quadInst(lamps.length, { aP: [lampPos, 4] }, `attribute vec4 aP; void main(){ q=position.xy; vec4 v=viewMatrix*vec4(aP.xyz,1.); float d=-v.z; v.xyz-=normalize(v.xyz)*.14; v.xy+=q*(.62+d*.0035)*aP.w; vA=.96+.04*sin(uTime*1.3+aP.x*9.+aP.z*5.); gl_Position=projectionMatrix*v; }`,
     'uniform float uHalo; void main(){ float r=length(q); if(r>1.) discard; float a=exp(-r*r*48.)*1.2+pow(max(0.,1.-r),3.)*.16; gl_FragColor=vec4(vec3(1.,.50,.16)*a*uHalo*vA,1.); }', { uHalo });
   halos.renderOrder = 5; halos.layers.enable(REFLECT);
-  quadInst(lamps.length, { aP: [lampPos, 4] }, `attribute vec4 aP; varying vec2 vXZ; void main(){ q=position.xy; vec2 t=cameraPosition.xz-aP.xz; float D=max(length(t),.1); t/=D; float h=aP.y, H=max(cameraPosition.y,.6); float c=D*h/(H+h); float len=.35+c*.75; vec2 xz=aP.xz+t*(c+q.y*len)+vec2(-t.y,t.x)*q.x*.15; vXZ=xz; vA=aP.w*step(.0,1.); gl_Position=projectionMatrix*viewMatrix*vec4(xz.x,.022,xz.y,1.); gl_Position.z-=.0004*gl_Position.w; }`,
-    `uniform float uStreak; uniform sampler2D uNoise; varying vec2 vXZ; void main(){ float n=texture2D(uNoise,vXZ*.55).r; float a=max(0.,1.-abs(q.x))*pow(max(0.,1.-q.y*q.y),1.4); gl_FragColor=vec4(vec3(1.,.56,.2)*a*uStreak*vA*smoothstep(.25,.75,n),1.); }`, { uStreak, uNoise: U.uNoise }).renderOrder = 3;
+  const streaks = quadInst(lamps.length, { aP: [lampPos, 4] }, `attribute vec4 aP; varying vec2 vXZ; void main(){ q=position.xy; vec2 t=cameraPosition.xz-aP.xz; float D=max(length(t),.1); t/=D; float h=aP.y, H=max(cameraPosition.y,.6); float c=D*h/(H+h); float len=.35+c*.75; vec2 xz=aP.xz+t*(c+q.y*len)+vec2(-t.y,t.x)*q.x*.15; vXZ=xz; vA=aP.w*step(.0,1.); gl_Position=projectionMatrix*viewMatrix*vec4(xz.x,.022,xz.y,1.); gl_Position.z-=.0004*gl_Position.w; }`,
+    `uniform float uStreak; uniform sampler2D uNoise; varying vec2 vXZ; void main(){ float n=texture2D(uNoise,vXZ*.55).r; float a=max(0.,1.-abs(q.x))*pow(max(0.,1.-q.y*q.y),1.4); gl_FragColor=vec4(vec3(1.,.56,.2)*a*uStreak*vA*smoothstep(.25,.75,n),1.); }`, { uStreak, uNoise: U.uNoise }); streaks.renderOrder = 3;
 
   // ---------- Themse: echte (verkleinerte) Spiegelung + Wellen ----------
   const reflRT = new THREE.WebGLRenderTarget(512, 288, { type: THREE.HalfFloatType, samples: 4 });
@@ -165,6 +165,10 @@ export function buildLondonWorld(scene, renderer) {
     vertexShader: 'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
     fragmentShader: `varying vec3 vW; uniform sampler2D uRefl; uniform mat4 uVP; uniform vec3 uDeep,uSky,uMoonCol,uMoonDir; ${ATMOS}
       void main(){ vec2 p=vW.xz; vec3 v=normalize(cameraPosition-vW);
+        #ifdef LITE
+        vec2 s=(texture2D(uNoise,p*.2+vec2(uTime*.014,uTime*.009)).rg-.5)*1.3; float f=.16+.84*pow(1.-max(v.y,0.),3.2);
+        vec3 col=mix(uDeep*(.8+s.x*.9), uSky, f*.6)+gasAt(p+s*.5)*uLamp*vec3(1.,.5,.18)*(.17+s.x*.14+s.y*.1);
+        #else
         vec2 a=texture2D(uNoise,p*.09+vec2(uTime*.011,uTime*.004)).rg-.5, b=texture2D(uNoise,p*.27+vec2(-uTime*.016,uTime*.013)).ba-.5, c=texture2D(uNoise,p*.8+vec2(uTime*.03,-uTime*.021)).rg-.5;
         vec2 s=a*.55+b*.5+c*.42; vec3 n=normalize(vec3(s.x*.5,1.,s.y*.5));
         vec4 q=uVP*vec4(vW,1.); vec2 uv=q.xy/q.w*.5+.5; uv+=vec2(s.x*.018,s.y*.085);
@@ -173,6 +177,7 @@ export function buildLondonWorld(scene, renderer) {
         vec3 col=mix(uDeep*(.8+s.x*.9), uSky, f*.55)+r*(.34+f*.7)*(1.-uMap*.7);
         vec3 h=normalize(uMoonDir+v); float sp=pow(max(dot(normalize(vec3(s.x*1.1,1.,s.y*1.1)),h),0.),110.)*smoothstep(.3,.8,texture2D(uNoise,p*.9+uTime*.012).r); col+=uMoonCol*sp*.4;
         float crest=smoothstep(.08,.42,s.x+s.y*.6); col+=(uSky*.35+gasAt(p)*uLamp*vec3(1.,.55,.22)*.2)*(.12+crest*.9);
+        #endif
         gl_FragColor=vec4(atmos(col,vW),1.); }` });
   const water = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_W - .2, WORLD_D - .2), waterMat); water.rotation.x = -Math.PI / 2; water.position.y = WATER_Y; scene.add(water);
   const mirror = new THREE.PerspectiveCamera(); mirror.layers.set(REFLECT); const tgt = new THREE.Vector3(), dir = new THREE.Vector3(), clr = new THREE.Color();
@@ -237,9 +242,10 @@ export function buildLondonWorld(scene, renderer) {
   const moorMesh = fleet(boatGeo[1], moor.length); 
 
   // ---------- Kaminrauch, Dampf, Regen ----------
+  chimneys = chimneys.map((c, i) => [i * .618 % 1, c]).sort((a, b) => a[0] - b[0]).map(x => x[1]);   // gemischt: Weniger Rauch heißt überall weniger, nicht nur in einem Viertel
   const PUFF = 5, sm = new Float32Array(chimneys.length * PUFF * 4); chimneys.forEach((c, i) => { for (let j = 0; j < PUFF; j++) sm.set([c[0], c[1], c[2], j / PUFF + i * .137], (i * PUFF + j) * 4); });
   const smokeFS = 'uniform float uSmoke; uniform vec3 uSmokeCol; uniform sampler2D uNoise; varying float vS2; void main(){ float r=length(q); if(r>1.) discard; float n=texture2D(uNoise,q*.16+vS2).r; float a=smoothstep(1.,.1,r+n*.7-.25)*vA*uSmoke; gl_FragColor=vec4(uSmokeCol*(.7+n*.6),a); }';
-  quadInst(chimneys.length * PUFF, { aP: [sm, 4] }, `attribute vec4 aP; varying float vS2; void main(){ float a=fract(aP.w+uTime*.055); vS2=aP.w*7.; vec4 v=viewMatrix*vec4(aP.xyz+vec3(a*2.6+a*a*1.6,a*2.8,a*.7+sin(uTime*.5+aP.x)*.15*a),1.); q=position.xy; v.xy+=q*(.12+a*.95); vA=(1.-a)*smoothstep(0.,.08,a); gl_Position=projectionMatrix*v; }`, smokeFS, { uSmoke, uSmokeCol, uNoise: U.uNoise }, THREE.NormalBlending).renderOrder = 6;
+  const smoke = quadInst(chimneys.length * PUFF, { aP: [sm, 4] }, `attribute vec4 aP; varying float vS2; void main(){ float a=fract(aP.w+uTime*.055); vS2=aP.w*7.; vec4 v=viewMatrix*vec4(aP.xyz+vec3(a*2.6+a*a*1.6,a*2.8,a*.7+sin(uTime*.5+aP.x)*.15*a),1.); q=position.xy; v.xy+=q*(.12+a*.95); vA=(1.-a)*smoothstep(0.,.08,a); gl_Position=projectionMatrix*v; }`, smokeFS, { uSmoke, uSmokeCol, uNoise: U.uNoise }, THREE.NormalBlending); smoke.renderOrder = 6;
   const NS = 40, st = new Float32Array(NS * 4).fill(9), steam = quadInst(NS, { aP: [st, 4] }, `attribute vec4 aP; varying float vS2; void main(){ float a=min(aP.w,1.); vS2=aP.x; vec4 v=viewMatrix*vec4(aP.xyz+vec3(a*.7,a*1.7,a*.2),1.); q=position.xy; v.xy+=q*(.14+a*.75); vA=(1.-a)*1.5*step(aP.w,1.); gl_Position=projectionMatrix*v; }`, smokeFS, { uSmoke: { value: .55 }, uSmokeCol, uNoise: U.uNoise }, THREE.NormalBlending); steam.renderOrder = 6; let stN = 0, stT = 0;
   const RN = 5200, rp = new Float32Array(RN * 6), ri = new Float32Array(RN * 2); for (let i = 0; i < RN; i++) { const x = Math.random(), y = Math.random(), z = Math.random(); rp.set([x, y, z, x, y, z], i * 6); ri[i * 2 + 1] = 1; }
   const rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute('position', new THREE.BufferAttribute(rp, 3)); rainGeo.setAttribute('e', new THREE.BufferAttribute(ri, 1)); const uRain = { value: 0 };
@@ -247,14 +253,23 @@ export function buildLondonWorld(scene, renderer) {
 
   // ---------- Umgebungslicht für Glanz ----------
   const pm = new THREE.PMREMGenerator(renderer), envScene = new THREE.Scene(), envSky = sky.clone(); envScene.add(envSky); let envRT = null;
-  const refreshEnv = () => { const n = pm.fromScene(envScene, .02, .1, 400); envRT?.dispose(); envRT = n; scene.environment = n.texture; };
+  const refreshEnv = () => { if (lite) { scene.environment = null; return; } const n = pm.fromScene(envScene, .02, .1, 400); envRT?.dispose(); envRT = n; scene.environment = n.texture; };
 
   // ---------- Takt ----------
   const tmp = [0, 0, 0], d3 = [0, 0, 0];
+  let lite = false, walking = peds, driving = cabs;
+  /** Stufe umschalten: Zahl der Figuren, Wagen und Schwaden, Schatten, Baumform und Shader-Fassung */
+  function setQuality(q) {
+    lite = q === 'tv'; const some = { high: 1, mid: .5, tv: .14 }[q];
+    for (const m of pedMeshes) m.count = Math.max(1, Math.round(m.instanceMatrix.count * some)); walking = peds.filter(p => p.i < p.im.count); shadeMesh.count = walking.length;
+    driving = cabs.slice(0, lite ? 14 : cabs.length); cabMesh.count = driving.length; treeMesh.geometry = treeGeos[lite ? 0 : 1]; for (const [im, g, g2] of blocks) im.geometry = lite ? g2 : g;
+    smoke.geometry.instanceCount = Math.round(chimneys.length * { high: 1, mid: .6, tv: .2 }[q]) * PUFF; streaks.visible = !lite; rainGeo.setDrawRange(0, lite ? 2400 : Infinity); sun.castShadow = !lite; rim.visible = !lite;
+    for (const m of [...MATS, waterMat]) if (!!m.defines?.LITE !== lite) { m.defines ||= {}; if (lite) m.defines.LITE = 1; else delete m.defines.LITE; m.needsUpdate = true; }
+  }
   function update(dt, time) {
     U.uTime.value = time;
-    cabs.forEach((c, i) => { c.s += c.v * dt * c.dir; if (c.s > c.path.length || c.s < 0) { c.dir *= -1; c.s = Math.max(0, Math.min(c.path.length, c.s)); } c.path.at(c.s, tmp); c.path.dir(c.s, .5, d3); const fx = d3[0] * c.dir, fz = d3[2] * c.dir, w = .56; let ty = Math.atan2(fx, fz), dy = ((ty - c.yaw + Math.PI) % 6.28319 + 6.28319) % 6.28319 - Math.PI; c.yaw += dy * Math.min(1, dt * 6); place(cabMesh, i, tmp[0] + Math.cos(c.yaw) * w, tmp[1] + .01, tmp[2] - Math.sin(c.yaw) * w, c.yaw, .92, .92, .92, -Math.asin(Math.max(-1, Math.min(1, d3[1] * c.dir)))); }); cabMesh.instanceMatrix.needsUpdate = true;
-    peds.forEach((p, i) => { const { w } = p; w.step(dt); place(p.im, p.i, w.x, .01, w.z, w.yaw, p.size); place(shadeMesh, i, w.x, .02, w.z, 0, 1); }); for (const m of pedMeshes) m.instanceMatrix.needsUpdate = true; shadeMesh.instanceMatrix.needsUpdate = true;
+    driving.forEach((c, i) => { c.s += c.v * dt * c.dir; if (c.s > c.path.length || c.s < 0) { c.dir *= -1; c.s = Math.max(0, Math.min(c.path.length, c.s)); } c.path.at(c.s, tmp); c.path.dir(c.s, .5, d3); const fx = d3[0] * c.dir, fz = d3[2] * c.dir, w = .56; let ty = Math.atan2(fx, fz), dy = ((ty - c.yaw + Math.PI) % 6.28319 + 6.28319) % 6.28319 - Math.PI; c.yaw += dy * Math.min(1, dt * 6); place(cabMesh, i, tmp[0] + Math.cos(c.yaw) * w, tmp[1] + .01, tmp[2] - Math.sin(c.yaw) * w, c.yaw, .92, .92, .92, -Math.asin(Math.max(-1, Math.min(1, d3[1] * c.dir)))); }); cabMesh.instanceMatrix.needsUpdate = true;
+    walking.forEach((p, i) => { const { w } = p; w.step(dt); place(p.im, p.i, w.x, .01, w.z, w.yaw, p.size); place(shadeMesh, i, w.x, .02, w.z, 0, 1); }); for (const m of pedMeshes) m.instanceMatrix.needsUpdate = true; shadeMesh.instanceMatrix.needsUpdate = true;
     let ci = 0; stT += dt;
     // t.s = Lok. Am Endbahnhof setzt sie in der halben Wartezeit ans andere Zugende um: Sie fährt immer mit dem Schornstein voraus.
     trains.forEach((t, i) => {
@@ -271,5 +286,5 @@ export function buildLondonWorld(scene, renderer) {
 
   // unsichtbare Klickkörper
   const pickers = LANDMARKS.map(l => { const r = Array.isArray(l.fp) ? l.fp : [l.fp, l.fp], m = new THREE.Mesh(new THREE.BoxGeometry(r[0] * 2, l.top * .75, r[1] * 2)); m.position.set(l.x, l.top * .375, l.z); m.updateMatrixWorld(); m.userData.id = l.id; return m; });
-  return { layout, update, renderReflection, refreshEnv, setHero, heroMesh, pickers, skyMat, hemi, sun, rim, waterMat, nameMat, uHalo, uStreak, uSmoke, uSmokeCol, uRain, rain, trains, peds, net, U };
+  return { layout, update, setQuality, renderReflection, refreshEnv, setHero, heroMesh, pickers, skyMat, hemi, sun, rim, waterMat, nameMat, uHalo, uStreak, uSmoke, uSmokeCol, uRain, rain, trains, peds, net, U };
 }

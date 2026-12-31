@@ -37,6 +37,9 @@ float plume(vec2 q, vec2 o, float lean) {
   float body = exp(-x * x / (w * w)), wisps = smoothstep(.32, .75, fbm(vec2(x / w * 1.1 + 5., h * 26. - time * .75))); return body * (.35 + wisps) * smoothstep(0., .012, h) * pow(1. - k, 1.3);
 }
 vec3 painting(sampler2D T, sampler2D D, vec3 v, vec2 s, vec2 fire, vec4 hearth, vec4 panes, vec2 pipe, float lean) {
+#ifdef LITE   // TV-Modus: ein Bildzugriff statt rund zwanzig, dazu nur der Feuerschein
+  vec2 u1 = clamp(v.xy + (s - .5) * span / v.z + sway * .5, .001, .999), q1 = vec2(u1.x, u1.y * R) - fire; vec3 c1 = texture2D(T, vec2(u1.x, 1. - u1.y)).rgb; float f1 = sin(time * 2.1) * .5 + sin(time * 3.7 + 1.) * .3, n1 = exp(-dot(q1, q1) * 9.); return c1 * (1. + vec3(.5, .2, .02) * n1 * (.5 + f1 * .4));
+#else
   vec2 u = v.xy + (s - .5) * span / v.z, par = sway + (v.xy - .5) * .014, w = u;
   for (int i = 0; i < 4; i++) { float d = texture2D(D, w).r - .34; w = u - par * d - (u - v.xy) * (v.z - 1.) * .04 * d; }
   w = clamp(w, .001, .999); vec2 q = vec2(w.x, w.y * R);
@@ -50,6 +53,7 @@ vec3 painting(sampler2D T, sampler2D D, vec3 v, vec2 s, vec2 fire, vec4 hearth, 
   float sm = plume(q, pipe, lean); c = mix(c, vec3(.74, .75, .77) + vec3(.12, .03, -.05) * near, clamp(sm * .42, 0., .6));
   for (int i = 0; i < 9; i++) { float n = float(i), r = hash(vec2(n, 5.)), life = fract(time * (.16 + r * .14) + r * 7.); vec2 p = fire + vec2((r - .5) * .07 + sin(time * (1. + r) + n * 2.) * .014 * life + (hash(vec2(n, floor(time * (.16 + r * .14) + r * 7.))) - .5) * .06 * life, .02 - life * (.1 + r * .13)); float k = length((q - p) * vec2(1., .8)); c += vec3(1., .46, .12) * exp(-k * k * 420000.) * (1. - life) * smoothstep(0., .1, life) * 1.5; }
   return c;
+#endif
 }
 float motes(vec2 p, float n, float push) { p += sway * push + vec2(time * .006, -time * .009); p *= n; vec2 i = floor(p), f = fract(p) - .5; float r = hash(i + n); vec2 o = vec2(sin(time * (.2 + r * .3) + r * 40.), cos(time * (.17 + r * .25) + r * 71.)) * .3; float d = length(f - o), size = .012 + r * .02; return step(.5, r) * smoothstep(size * 2.4, 0., d) * (.45 + .55 * sin(time * (.6 + r) + r * 30.)); }
 void main() {
@@ -59,19 +63,24 @@ void main() {
   if (m < 1.) a = painting(A, dA, vA, s, fa, vec4(.15, .3, .25, .465), vec4(.605, 0., 1., .3), vec2(.431, .157), .1);
   if (m > 0.) b = painting(B, dB, vB, s, fb, vec4(.535, .245, .612, .38), vec4(.03, 0., .165, .255), vec2(.541, .418), -.06);
   vec3 c = mix(a, b, m); c += (c * vec3(1.1, .6, .25) + vec3(.1, .04, .01)) * m * (1. - m) * 1.1;
+#ifndef LITE
   vec2 p = s * vec2(asp, 1.); float dust = motes(p, 7., 2.4) + motes(p + 3., 12., 1.5) * .8 + motes(p + 8., 19., .8) * .6; c += vec3(1., .74, .42) * dust * .3;
-  c *= 1. - .42 * smoothstep(.45, 1.05, length((s - vec2(.5, .47)) * vec2(1.25, 1.2))); c *= .975 + .05 * hash(gl_FragCoord.xy + fract(time) * 61.);
+#endif
+  c *= 1. - .42 * smoothstep(.45, 1.05, length((s - vec2(.5, .47)) * vec2(1.25, 1.2)));
+#ifndef LITE
+  c *= .975 + .05 * hash(gl_FragCoord.xy + fract(time) * 61.);
+#endif
   c += (vec3(1., .6, .2) * .8 + c) * glow; float far = distance(s, vec2(.5, .47)), al = smoothstep(far * .55, far * .55 + .45, alpha * 1.05); gl_FragColor = vec4(c, al);
 }`;
 
 /** Lädt die Bilder schon während des Flugs. Liefert null, wenn eins fehlt. */
-export async function loadStudy(C) {
+export async function loadStudy(C, lite = false) {
   // ImageBitmap: außerhalb des Hauptfadens fertig dekodiert, das Hochladen kostet dann kaum Zeit
   const get = async src => { const r = await fetch(src); if (!r.ok) throw new Error(src); const t = new THREE.Texture(await createImageBitmap(await r.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
   let A, B; try { [A, B] = await Promise.all([get(C.paintings.wide), get(C.paintings.visit)]); } catch { return null; }
   const V = { wide: new THREE.Vector3(.5, .48, 1.07), visit: new THREE.Vector3(.5, .48, 1.07) }, goal = new THREE.Vector3(), still = calm();
   const U = { A: { value: A }, B: { value: B }, dA: { value: depthMap(DEPTH.wide) }, dB: { value: depthMap(DEPTH.visit) }, vA: { value: V.wide.clone() }, vB: { value: V.visit.clone() }, span: { value: new THREE.Vector2(1, 1) }, sway: { value: new THREE.Vector2() }, time: { value: 0 }, swap: { value: 0 }, alpha: { value: 0 }, glow: { value: 0 }, asp: { value: 1.78 } };
-  const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: FRAG, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+  const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: FRAG, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, defines: lite ? { LITE: 1 } : {} });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat), scene = new THREE.Scene(), camera = new THREE.Camera(); quad.frustumCulled = false; scene.add(quad);
   let shot = SHOTS.wide, held = 0, mx = 0, my = 0, goalA = 0, rate = 1; const point = e => { mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; }; addEventListener('pointermove', point);
   const pull = { x: 0, y: 0 };

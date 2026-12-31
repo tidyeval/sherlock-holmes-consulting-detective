@@ -8,11 +8,12 @@ import { createSound } from './sound.js';
 import { createPaper } from './paper.js';
 import { createNotebook } from './notebook.js';
 import { playIntro } from './cinema.js';
+import { createQuality, NAMES } from './quality.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 const prose = t => (Array.isArray(t) ? t : [t]).map(p => `<p>${p}</p>`).join('');
-const I = { eye: '<path d="M3 5h9l5 5-5 5H3zM6 10h4"/>', thread: '<circle cx="5" cy="5" r="2"/><circle cx="15" cy="15" r="2"/><path d="M6.5 6.5c1 4 6 3 7 7"/>', orbit: '<path d="M15.6 6.2A7 7 0 1 0 17 11M16.5 2.8v4h-4"/>', sound: '<path d="M4 8v4h3l4 3V5L7 8zM14 7.5a4 4 0 0 1 0 5"/>', home: '<path d="M3 10l7-6 7 6M5 9v7h10V9"/>', pen: '<path d="M15.5 2.5C9 4 6 9 5 14l-2 4 4-2c5-1 9-5 10.500-13zM5 14c2-4 4-6 7-8"/>', film: '<path d="M3 4h14v12H3zM8.500 7.500v5l4-2.500z"/>', full: '<path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/>' };
+const I = { eye: '<path d="M3 5h9l5 5-5 5H3zM6 10h4"/>', thread: '<circle cx="5" cy="5" r="2"/><circle cx="15" cy="15" r="2"/><path d="M6.5 6.5c1 4 6 3 7 7"/>', orbit: '<path d="M15.6 6.2A7 7 0 1 0 17 11M16.5 2.8v4h-4"/>', sound: '<path d="M4 8v4h3l4 3V5L7 8zM14 7.5a4 4 0 0 1 0 5"/>', home: '<path d="M3 10l7-6 7 6M5 9v7h10V9"/>', pen: '<path d="M15.5 2.5C9 4 6 9 5 14l-2 4 4-2c5-1 9-5 10.500-13zM5 14c2-4 4-6 7-8"/>', film: '<path d="M3 4h14v12H3zM8.500 7.500v5l4-2.500z"/>', gauge: '<path d="M3 14a7 7 0 1 1 14 0M10 14l3.500-5"/>', full: '<path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/>' };
 const ico = (id, k, t) => `<button class="ico" id="${id}" title="${t}" aria-label="${t}"><svg viewBox="0 0 20 20">${I[k]}</svg></button>`;
 
 export function createApp(C) {
@@ -29,7 +30,7 @@ export function createApp(C) {
     <div class="top"><div class="panel brand"><h1>${C.brand || 'Holmes’ London'}</h1><p>${C.title}</p></div>
       <div class="bars"><nav class="panel bar" aria-label="Ermittlung"><button id="b-dir">Adressbuch</button><button id="b-times">The Times</button><button id="b-book">Notizbuch<span class="badge" id="n-seen">0</span></button>${ico('b-quick', 'pen', 'Schnellnotiz (N)')}</nav>
       <nav class="panel bar" aria-label="Stimmung"><button data-mood="night" class="on">Gaslicht</button><button data-mood="rain">Nebel &amp; Regen</button><button data-mood="map">Karte</button></nav>
-      <nav class="panel bar" aria-label="Ansicht">${ico('b-home', 'home', 'Übersicht')}${ico('b-lab', 'eye', 'Namen ein/aus')}${ico('b-thr', 'thread', 'Roter Faden der Ermittlung')}${ico('b-tour', 'orbit', 'Rundflug')}${ico('b-snd', 'sound', 'Ton ein/aus')}${ico('b-film', 'film', 'Intro erneut abspielen')}${ico('b-full', 'full', 'Vollbild')}</nav></div></div>
+      <nav class="panel bar" aria-label="Ansicht">${ico('b-home', 'home', 'Übersicht')}${ico('b-lab', 'eye', 'Namen ein/aus')}${ico('b-thr', 'thread', 'Roter Faden der Ermittlung')}${ico('b-tour', 'orbit', 'Rundflug')}${ico('b-snd', 'sound', 'Ton ein/aus')}${ico('b-film', 'film', 'Intro erneut abspielen')}${ico('b-full', 'full', 'Vollbild')}${ico('b-q', 'gauge', 'Grafikqualität').replace('</svg>', '</svg><span></span>')}</nav></div></div>
     <aside class="panel side off" id="side"><div class="tabs"><button class="on" data-tab="dir">Adressbuch</button><button data-tab="cab">Kutschfahrt</button></div>
       <div class="pane on" id="p-dir"><div class="find"><input id="q" type="search" placeholder="Name, Gewerbe oder Nummer" aria-label="Adressbuch durchsuchen"/><div class="chips" id="areas"></div></div><div class="list" id="list"></div>${C.freeAddress ? '<form class="goto" id="goto"><label for="g-num">Adresse direkt ansteuern</label><select id="g-area" aria-label="Bezirk"><option>NW</option><option>WC</option><option>EC</option><option>E</option><option>SW</option><option>SE</option></select><input id="g-num" inputmode="numeric" placeholder="Nummer"/><button class="alt">Hin</button></form>' : ''}</div>
       <div class="pane" id="p-cab"><div class="plan"><div class="field"><label for="c-from">Von</label><select id="c-from"></select></div><div class="field"><label for="c-to">Bis</label><select id="c-to"></select></div><div class="route" id="c-info"></div><label class="chk"><input type="checkbox" id="c-follow" checked/> Mitfahren (Kamera folgt)</label><button class="go" id="c-go">Kutschfahrt starten</button><p class="muted" style="font-size:15px">Eine Spazierfahrt zählt nicht als Spur. Ermittelt wird erst mit „Hinfahren und ermitteln“ auf der Ortskarte.</p></div></div></aside>
@@ -41,7 +42,7 @@ export function createApp(C) {
     <form class="quick" id="quick"><button type="button" class="x" aria-label="Schließen">×</button><label for="q-note">Schnellnotiz</label><textarea id="q-note" rows="3" placeholder="Was ist Ihnen aufgefallen?"></textarea><small></small><button class="ink sm">Notieren</button></form>
     <div class="panel toast" id="toast" role="status"></div>`);
 
-  const E = createLondon({ canvas: $('#gl'), stage: $('#stage') });
+  const Q = createQuality(), E = createLondon({ canvas: $('#gl'), stage: $('#stage'), quality: Q.level });
   const root = document.body, sound = createSound(), closeAll = () => { paper.close(); note.close(); };
   let toastT; const toast = t => { const o = $('#toast'); o.innerHTML = t; o.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => o.classList.remove('on'), 4200); };
 
@@ -114,6 +115,9 @@ export function createApp(C) {
   $('#b-tour').onclick = e => { const v = !E.touring; E.setTour(v); e.currentTarget.classList.toggle('on', v); }; E.onTourEnd = () => $('#b-tour').classList.remove('on'); $('#b-full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.();
   $('#b-thr').onclick = e => { S.thread = !S.thread; e.currentTarget.classList.toggle('on', S.thread); thread(); if (S.thread && S.seen.length < 2) toast('Der rote Faden verbindet Ihre Spuren, sobald Sie zwei Orte besucht haben.'); };
   const thread = () => E.setThread(S.thread ? S.seen.map(i => byId[i]) : []);
+  const showQ = () => { root.classList.toggle('tv', Q.level === 'tv'); $('#b-q span').textContent = NAMES[Q.pref]; $('#b-q').title = `Grafikqualität: ${NAMES[Q.pref]}${Q.pref === 'auto' ? ` (zurzeit ${NAMES[Q.level]})` : ''}. Klicken zum Wechseln.`; };
+  const useQ = () => { if (E.quality !== Q.level) E.setQuality(Q.level); showQ(); }; showQ();
+  $('#b-q').onclick = () => { Q.next(); useQ(); toast(`Grafikqualität: ${NAMES[Q.pref]}${Q.pref === 'auto' ? ` (zurzeit ${NAMES[Q.level]})` : ''}`); }; E.onSlow = ms => { if (Q.drop(ms)) { useQ(); toast(`Das Gerät kommt nicht nach. Grafikqualität jetzt: ${NAMES[Q.level]}.`); } };
   sound.onChange = on => $('#b-snd').classList.toggle('on', on); $('#b-snd').onclick = () => sound.toggle();
 
   // ---------- Schilder: überlappungsfrei nach Wichtigkeit ----------

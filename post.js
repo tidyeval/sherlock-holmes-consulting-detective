@@ -4,7 +4,7 @@ const VS = 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1
 export class Post {
   constructor(renderer) {
     this.r = renderer; const rt = (s = 0, d = false) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: s, depthBuffer: d });
-    this.scene = rt(4, true); this.scene.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); this.hist = [rt(), rt()]; this.n = 0; this.fresh = true; this.vp = new THREE.Matrix4(); this.prev = new THREE.Matrix4(); this.inv = new THREE.Matrix4(); this.mips = Array.from({ length: 5 }, () => rt()); this.ups = Array.from({ length: 4 }, () => rt());
+    this.scene = rt(4, true); this.scene.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); this.hist = [rt(), rt()]; this.n = 0; this.fresh = true; this.still = true; this.vp = new THREE.Matrix4(); this.prev = new THREE.Matrix4(); this.inv = new THREE.Matrix4(); this.mips = Array.from({ length: 5 }, () => rt()); this.ups = Array.from({ length: 4 }, () => rt());
     const mat = (u, fs) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: 'varying vec2 u;' + fs, depthTest: false, depthWrite: false });
     // TAA: Das vorige Bild wird über die Tiefe an seinen neuen Ort gerückt, auf die Nachbarschaft begrenzt (keine Geisterbilder) und mit dem neuen gemischt.
     this.taa = mat({ t: { value: null }, h: { value: null }, d: { value: null }, px: { value: new THREE.Vector2() }, m: { value: new THREE.Matrix4() }, fresh: { value: 1 } }, `uniform sampler2D t,h; uniform highp sampler2D d; uniform vec2 px; uniform mat4 m; uniform float fresh;
@@ -25,12 +25,14 @@ export class Post {
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.q.frustumCulled = false; this.s = new THREE.Scene(); this.s.add(this.q);
   }
   setSize(w, h) { this.w = w; this.h = h; this.scene.setSize(w, h); this.hist.forEach(m => m.setSize(w, h)); this.fresh = true; this.taa.uniforms.px.value.set(1 / w, 1 / h); this.out.uniforms.px.value.set(1 / w, 1 / h); this.mips.forEach((m, i) => m.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); this.ups.forEach((m, i) => m.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); this.out.uniforms.asp.value = w / h; }
+  /** Mittel: ohne zeitliche Glättung (still) und mit halbem MSAA */
+  setQuality(high) { this.still = high; this.fresh = true; const n = high ? 4 : 2; if (this.scene.samples !== n) { this.scene.samples = n; this.scene.dispose(); } }
   pass(m, target) { this.q.material = m; this.r.setRenderTarget(target); this.r.render(this.s, this.cam); }
   render(scene, camera) {
     const r = this.r, P = camera.projectionMatrix, x8 = P.elements[8], y9 = P.elements[9], halton = (i, b) => { let f = 1, v = 0; while (i) { f /= b; v += f * (i % b); i = Math.floor(i / b); } return v - .5; };
-    this.vp.multiplyMatrices(P, camera.matrixWorldInverse.copy(camera.matrixWorld).invert()); this.n = this.n % 8 + 1; P.elements[8] += halton(this.n, 2) * 2 / this.w; P.elements[9] += halton(this.n, 3) * 2 / this.h;
+    this.vp.multiplyMatrices(P, camera.matrixWorldInverse.copy(camera.matrixWorld).invert()); this.n = this.n % 8 + 1; if (this.still) { P.elements[8] += halton(this.n, 2) * 2 / this.w; P.elements[9] += halton(this.n, 3) * 2 / this.h; }
     r.setRenderTarget(this.scene); r.clear(); r.render(scene, camera); P.elements[8] = x8; P.elements[9] = y9;
-    const T = this.taa.uniforms, sum = this.hist[0]; T.t.value = this.scene.texture; T.d.value = this.scene.depthTexture; T.h.value = this.hist[1].texture; T.m.value.multiplyMatrices(this.prev, this.inv.copy(this.vp).invert()); T.fresh.value = this.fresh ? 1 : 0; this.pass(this.taa, sum); this.hist.reverse(); this.prev.copy(this.vp); this.fresh = false; let src = sum; const bloom = this.out.uniforms.bl.value > .01;
+    const T = this.taa.uniforms, sum = this.still ? this.hist[0] : this.scene; if (this.still) { T.t.value = this.scene.texture; T.d.value = this.scene.depthTexture; T.h.value = this.hist[1].texture; T.m.value.multiplyMatrices(this.prev, this.inv.copy(this.vp).invert()); T.fresh.value = this.fresh ? 1 : 0; this.pass(this.taa, sum); this.hist.reverse(); this.prev.copy(this.vp); this.fresh = false; } let src = sum; const bloom = this.out.uniforms.bl.value > .01;
     if (bloom) { this.mips.forEach((m, i) => { const u = this.down.uniforms; u.t.value = src.texture; u.px.value.set(1 / src.width, 1 / src.height); u.first.value = i ? 0 : 1; this.pass(this.down, m); src = m; });
       for (let i = 3; i >= 0; i--) { const u = this.up.uniforms; u.t.value = src.texture; u.b.value = this.mips[i].texture; u.px.value.set(1.2 / src.width, 1.2 / src.height); this.pass(this.up, this.ups[i]); src = this.ups[i]; } }
     this.out.uniforms.t.value = sum.texture; this.out.uniforms.b.value = bloom ? this.ups[0].texture : null; this.pass(this.out, null);

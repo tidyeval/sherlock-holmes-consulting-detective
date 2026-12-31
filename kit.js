@@ -134,7 +134,11 @@ export const ATMOS = /* glsl */`
   vec3 atmos(vec3 col, vec3 wp){
     vec3 v = wp - cameraPosition; float d = length(v);
     float inside = smoothstep(66.,58.,abs(wp.x))*smoothstep(54.,47.,abs(wp.z));
+    #ifdef LITE
+    float n = .5;
+    #else
     float n = texture2D(uNoise, wp.xz*.011 + vec2(uTime*.0035, uTime*.0012)).r*.65 + texture2D(uNoise, wp.zx*.031 - vec2(uTime*.006,0.)).g*.35;
+    #endif
     float graze = clamp(.55/max(abs(v.y)/d,.12), .6, 3.2);
     float m = uMist*inside*exp(-max(wp.y+.6,0.)*.62)*smoothstep(.34,.72,n)*graze;
     col = mix(col, uMistCol + min(gasAt(wp.xz),vec3(1.2))*uLamp*vec3(1.,.62,.30)*.13, clamp(m,0.,.82));
@@ -143,11 +147,13 @@ export const ATMOS = /* glsl */`
   }`;
 
 const bindShared = (sh, extra) => { for (const k of ['tA', 'tN', 'uLight', 'uNoise', 'uTime', 'uLamp', 'uWin', 'uLit', 'uMap', 'uWet', 'uMist', 'uMistCol', 'uFogCol', 'uFogD']) sh.uniforms[k] = U[k]; Object.assign(sh.uniforms, extra); };
-const FOG_OUT = 'gl_FragColor.rgb = atmos(gl_FragColor.rgb, vW);';
+const FOG_OUT = '#include <opaque_fragment>\ngl_FragColor.rgb = atmos(gl_FragColor.rgb, vW);';   // vor der Tonwertkurve, die nur der TV-Modus im Material rechnet
+/** Alle Materialien der Stadt: im TV-Modus mit #define LITE, also ohne Relief, Rauschen und Pfützen */
+export const MATS = [];
 
 /** Material für alles Gebaute. houses: Instanz-Attribut aI = (Achsen, Stockwerke, Seed, Stil) */
 export function cityMaterial({ houses = false, traffic = false, folk = false, mapCol = 0xe9dcb4, gasFall = .5, gasAmt = 1 } = {}) {
-  const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
+  const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }); MATS.push(mat);
   const mc = { value: new THREE.Color(mapCol) };
   mat.onBeforeCompile = sh => {
     bindShared(sh, { uMapCol: mc });
@@ -194,9 +200,11 @@ export function cityMaterial({ houses = false, traffic = false, folk = false, ma
         material.specularColor *= mix(1., .12, far)*mix(1., .45, roof);   // Glanz verliert sich in der Ferne, Dächer bleiben matt`)
       .replace('#include <metalnessmap_fragment>', `float metalnessFactor = vS.y < -.5 ? .85 : 0.;`)
       .replace('#include <normal_fragment_maps>', `
+        #ifndef LITE
         { vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vT), s1 = dFdy(vT);
           vec3 T = q0*s1.y - q1*s0.y, B = -q0*s1.x + q1*s0.x; float dt = max(dot(T,T), dot(B,B));
-          if (dt > 0.) { float iv = inversesqrt(dt); float tp = max(length(s0), length(s1))*256.; vec2 nm = (gN.rg*2.-1.)/(1.+.5*max(tp-1.,0.)); float sg = sign(s0.x*s1.y - s0.y*s1.x); normal = normalize(T*iv*nm.x*sg + B*iv*nm.y*sg + normal*sqrt(max(0.,1.-dot(nm,nm)))); } }`)
+          if (dt > 0.) { float iv = inversesqrt(dt); float tp = max(length(s0), length(s1))*256.; vec2 nm = (gN.rg*2.-1.)/(1.+.5*max(tp-1.,0.)); float sg = sign(s0.x*s1.y - s0.y*s1.x); normal = normalize(T*iv*nm.x*sg + B*iv*nm.y*sg + normal*sqrt(max(0.,1.-dot(nm,nm)))); } }
+        #endif`)
       .replace('#include <emissivemap_fragment>', `
         { vec2 cell = floor(vT); float h = h21(cell + vS.x*37.7 + vL), h2 = h21(cell.yx + vS.x*11.3 + 3.1);
           float lit = step(h, uLit + max(vS.y,0.)*step(.02,uLit));
@@ -206,13 +214,13 @@ export function cityMaterial({ houses = false, traffic = false, folk = false, ma
           vec3 wn = normalize(vWN);
           vec3 g = gasAt(vW.xz + wn.xz*.45)*uLamp*exp(-max(vW.y-.3,0.)*${gasFall.toFixed(3)})*${gasAmt.toFixed(2)};
           totalEmissiveRadiance += alb*g*vec3(1.,.62,.30)*(wn.y>.6 ? .35 : 1.)*(1.-gA.a*.6); }`)
-      .replace('#include <fog_fragment>', FOG_OUT);
+      .replace('#include <opaque_fragment>', FOG_OUT);
   };
   mat.customProgramCacheKey = () => `city${houses}${traffic}${folk}${gasFall}${gasAmt}`;
   return mat;
 }
 export function groundMaterial(map, mapB) {
-  const mat = new THREE.MeshStandardMaterial({ map, roughness: .9 });
+  const mat = new THREE.MeshStandardMaterial({ map, roughness: .9 }); MATS.push(mat);
   mat.onBeforeCompile = sh => {
     bindShared(sh, { uMapTex: { value: mapB } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
@@ -220,14 +228,18 @@ export function groundMaterial(map, mapB) {
       precision highp sampler2DArray; uniform sampler2DArray tN, tA; uniform sampler2D uMapTex; uniform float uWet; varying vec3 vW; float green; vec3 cN; float pud; ${ATMOS}`)
       .replace('#include <map_fragment>', `vec4 tx = texture2D(map, vMapUv); green = smoothstep(.01,.05,tx.g-tx.r);
         vec2 cu = vW.xz*1.55; vec3 cb = texture(tA, vec3(cu,8.)).rgb; cN = texture(tN, vec3(cu,8.)).rgb;
-        pud = uWet*smoothstep(.5,.62,texture2D(uNoise, vW.xz*.06).b)*(1.-green);
+        #ifdef LITE
+        pud = 0.; float gr = .95;
+        #else
+        pud = uWet*smoothstep(.5,.62,texture2D(uNoise, vW.xz*.06).b)*(1.-green); float gr = .75+.6*texture2D(uNoise,vW.xz*.3).a;
+        #endif
         vec3 day = texture2D(uMapTex, vMapUv).rgb;
-        vec3 alb = tx.rgb*mix(cb*2.1, vec3(.75+.6*texture2D(uNoise,vW.xz*.3).a), green)*(1.-pud*.45);
+        vec3 alb = tx.rgb*mix(cb*2.1, vec3(gr), green)*(1.-pud*.45);
         diffuseColor.rgb = mix(alb, day, uMap);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.62,.34,uWet), .08, pud); roughnessFactor = mix(roughnessFactor, .95, max(green,uMap));')
       .replace('#include <normal_fragment_maps>', `{ vec2 nm=(cN.rg*2.-1.)*(1.-green)*(1.-uMap)*(1.-pud*.92)*.8; normal = normalize((viewMatrix*vec4(normalize(vec3(nm.x,1.,-nm.y)),0.)).xyz); }`)
       .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += diffuseColor.rgb*gasAt(vW.xz)*uLamp*vec3(1.,.64,.31)*1.35;`)
-      .replace('#include <fog_fragment>', FOG_OUT);
+      .replace('#include <opaque_fragment>', FOG_OUT);
   };
   return mat;
 }
